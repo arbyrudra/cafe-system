@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ScanX | Rewards</title>
+    <style>
+        :root { --primary: #2563eb; --success: #16a34a; --bg: #f8fafc; }
+        body { font-family: system-ui, sans-serif; background: var(--bg); margin: 0; display: flex; justify-content: center; padding: 20px; }
+        .container { background: white; width: 100%; max-width: 400px; padding: 24px; border-radius: 16px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); }
+        h1 { font-size: 24px; color: #1e293b; margin-bottom: 8px; text-align: center; }
+        p { color: #64748b; text-align: center; font-size: 14px; margin-bottom: 24px; }
+        input { width: 100%; padding: 12px; margin-bottom: 16px; border: 1px solid #e2e8f0; border-radius: 8px; box-sizing: border-box; font-size: 16px; }
+        button { width: 100%; padding: 14px; background: var(--primary); color: white; border: none; border-radius: 8px; font-weight: 600; font-size: 16px; cursor: pointer; }
+        button:disabled { background: #94a3b8; }
+        .coupon-box { display: none; text-align: center; border: 2px dashed var(--success); padding: 20px; border-radius: 12px; background: #f0fdf4; }
+        .coupon-code { font-size: 32px; font-weight: 800; color: var(--success); margin: 10px 0; }
+        .nav-links { margin-top: 20px; display: flex; justify-content: center; gap: 10px; font-size: 12px; }
+        .nav-links a { color: #64748b; text-decoration: none; }
+    </style>
+</head>
+<body>
+
+<div class="container" id="app">
+    <div id="customerView">
+        <h1>ScanX Rewards 🎁</h1>
+        <p>Enter details to claim your discount</p>
+        <input type="text" id="name" placeholder="Full Name" required>
+        <input type="tel" id="phone" placeholder="Phone Number (10 digits)" required>
+        <input type="text" id="feedback" placeholder="Any feedback? (Optional)">
+        <button onclick="submitForm()" id="btnSubmit">Get My Coupon</button>
+    </div>
+
+    <div id="couponView" class="coupon-box">
+        <h2 style="margin:0">Your Coupon</h2>
+        <div class="coupon-code" id="displayCode">----</div>
+        <p id="displayExpiry" style="margin-bottom:10px; font-weight:bold; color:#1e293b;"></p>
+        <p>Show this to the staff at checkout.</p>
+        <button style="background:#64748b" onclick="location.reload()">Back</button>
+    </div>
+
+    <div id="staffView" style="display:none">
+        <h1>Staff Verify 🛡️</h1>
+        <p>Enter customer details to mark coupon as used</p>
+        <input type="tel" id="vPhone" placeholder="Customer Phone">
+        <input type="text" id="vCode" placeholder="Coupon Code (SCANX-xxxx)">
+        <button style="background:var(--success)" onclick="verifyCoupon()" id="btnVerify">Verify & Use</button>
+        <button style="background:none; color:var(--primary); margin-top:10px" onclick="toggleView('customer')">Switch to Customer View</button>
+    </div>
+
+    <div class="nav-links">
+        <a href="#" onclick="toggleView('staff')">Staff Portal</a>
+    </div>
+</div>
+
+<script>
+    const WORKER_URL = "YOUR_CLOUDFLARE_WORKER_URL";
+
+    async function submitForm() {
+        const name = document.getElementById('name').value;
+        const phone = document.getElementById('phone').value;
+        const feedback = document.getElementById('feedback').value;
+
+        if(!name || !phone) return alert("Fill required fields");
+
+        const btn = document.getElementById('btnSubmit');
+        btn.disabled = true; btn.innerText = "Processing...";
+
+        try {
+            const res = await fetch(WORKER_URL, {
+                method: 'POST',
+                body: JSON.stringify({ name, phone, feedback, action: "SUBMIT" })
+            });
+            const data = await res.json();
+            
+            document.getElementById('customerView').style.display = 'none';
+            document.getElementById('couponView').style.display = 'block';
+            document.getElementById('displayCode').innerText = data.coupon;
+            document.getElementById('displayExpiry').innerText = "Valid until: " + new Date(data.expiry).toLocaleDateString();
+        } catch (e) {
+            alert("Error: " + e.message);
+            btn.disabled = false; btn.innerText = "Get My Coupon";
+        }
+    }
+
+    async function verifyCoupon() {
+        const phone = document.getElementById('vPhone').value;
+        const code = document.getElementById('vCode').value;
+
+        const btn = document.getElementById('btnVerify');
+        btn.disabled = true;
+
+        const res = await fetch(WORKER_URL, {
+            method: 'POST',
+            body: JSON.stringify({ phone, code, action: "VERIFY" })
+        });
+        const data = await res.json();
+        alert(data.msg);
+        btn.disabled = false;
+        if(data.success) location.reload();
+    }
+
+    function toggleView(view) {
+        document.getElementById('customerView').style.display = view === 'customer' ? 'block' : 'none';
+        document.getElementById('staffView').style.display = view === 'staff' ? 'block' : 'none';
+    }
+</script>
+</body>
+</html>
